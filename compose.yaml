@@ -1,14 +1,13 @@
-# Vul de waarden hieronder in op je server. Zet echte tokens niet in git.
+# Dev/test: builds the working tree and runs next to production without touching it.
+# Variables come from .env (see the README); production has its own compose file and .env.
+name: dannegracht-dev
 services:
-  app:
-    image: hjsielcken/dannegracht-waterstroom:latest
+  web:
+    build: .
+    image: dannegracht-waterstroom:dev
     ports:
-      - '8533:8080'
-    environment:
-      # API-sleutel van https://aisstream.io/apikeys (leeg: geen live AIS)
-      AISSTREAM_API_KEY: ''
-      # Locatiecode van een ARK-meetpunt, zie https://waterinfo.rws.nl (leeg: maarssen.kanaal)
-      RWS_ARK_LOCATION_CODE: ''
-      # UUID van een Vecht-tijdreeks, zie https://hdsr.lizard.net (leeg: Vecht bij Daalseweg, Oud-Zuilen)
-      HDSR_VECHT_TIMESERIES_UUID: ''
-    restart: unless-stopped
+      # 91xx is the test range on the NAS; production has 8533.
+      - '9133:8080'
+    env_file:
+      - path: .env
+        required: false

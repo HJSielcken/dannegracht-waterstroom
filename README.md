@@ -105,11 +105,12 @@ streefpeil terug (bron `ark-fallback` of `vecht-fallback`).
 Het image bevat één Node-proces (`server/`) dat de gebouwde site serveert en de endpoints `/levels`
 en `/ais` levert op hetzelfde adres.
 
-Draaien met Docker Compose (poort 8533): zet in `compose.yaml` je aisstream.io-sleutel (en
-eventueel andere meetpuntcodes) onder `environment` en start het image van Docker Hub:
+Lokaal testen met Docker Compose: zet de variabelen hieronder in `.env` en bouw het image uit de
+werkmap. `compose.yaml` is een aparte dev-omgeving (project `dannegracht-dev`, image
+`dannegracht-waterstroom:dev`, poort 9133) en kan naast een productiecontainer draaien:
 
 ```bash
-docker compose pull && docker compose up -d
+docker compose up --build   # http://localhost:9133
 ```
 
 | Variabele                    | Betekenis                                                            |
@@ -118,8 +119,8 @@ docker compose pull && docker compose up -d
 | `RWS_ARK_LOCATION_CODE`      | ARK-meetpunt (waterinfo.rws.nl), standaard `maarssen.kanaal`         |
 | `HDSR_VECHT_TIMESERIES_UUID` | Lizard-tijdreeks van de Vecht (hdsr.lizard.net), standaard Daalseweg |
 
-Zet je ingevulde `compose.yaml` niet terug in git; de sleutel is geheim. Een image lokaal bouwen kan
-met `docker build -t pofsok/dannegracht-waterstroom .`.
+Productie draait niet vanuit deze map: de server bouwt het image uit een commit
+(`git archive main | docker build -`) met een eigen compose-bestand en `.env`.
 
 Zonder Docker: `pnpm run build && pnpm start` (poort 8080, zelfde variabelen), met
 `VITE_AIS_PROXY_URL=/ais` tijdens de build.
