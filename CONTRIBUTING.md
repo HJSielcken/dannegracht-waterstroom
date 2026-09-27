@@ -18,7 +18,7 @@ docs: beschrijf de modelaannames
 ```
 
 Types: `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `chore`, `ci`.
-Scopes volgen de mappen in `src/`: `sim`, `geo`, `boats`, `levels`, `ui`, plus `server`.
+Scopes volgen de mappen in `src/lib/`: `sim`, `geo`, `boats`, `levels`, `ui`, `map`, `server`, plus `routes`.
 
 ## Lokaal controleren
 

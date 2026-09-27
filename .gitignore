@@ -1,8 +1,10 @@
 node_modules/
-dist/
+/build
+/.svelte-kit
 coverage/
 .env
 .env.*
 !.env.example
 *.log
 .DS_Store
+vite.config.ts.timestamp-*

@@ -20,18 +20,28 @@ pnpm install
 pnpm run dev
 ```
 
-Open daarna de URL die Vite toont. Alles rekent in de browser; er is geen server nodig.
+Open daarna `http://localhost:5173` (in de dev-sandbox `http://192.168.1.10:9201`). De simulatie
+rekent in de browser; de server levert alleen live waterstanden en AIS (zie
+[Live AIS en waterstanden](#live-ais-en-waterstanden)).
+
+De app is een [SvelteKit](https://svelte.dev/docs/kit)-app met `adapter-node`. Waterstanden en AIS
+zijn _remote functions_, een experimentele functie van SvelteKit; daarom staat de versie van
+`@sveltejs/kit` vast in `package.json`.
 
 ## Hoe het werkt
 
-| Map          | Inhoud                                                                              |
-| ------------ | ----------------------------------------------------------------------------------- |
-| `src/geo`    | Geometrie: live uit OpenStreetMap (Overpass), met een ingebouwde schets als reserve |
-| `src/sim`    | 2D-ondiepwatermodel in een Web Worker                                               |
-| `src/boats`  | AIS-client, schatting van waterverplaatsing en massa, virtuele boten                |
-| `src/levels` | Live waterstanden (via `server/`)                                                   |
-| `src/ui`     | Kaartlaag met pijlen/deeltjes en het meetpuntenpaneel                               |
-| `server`     | Node-server: serveert de app plus `/levels` en `/ais`                               |
+| Map                            | Inhoud                                                                              |
+| ------------------------------ | ----------------------------------------------------------------------------------- |
+| `src/routes`                   | De pagina: kaart en zijpaneel als Svelte-componenten                                |
+| `src/routes/data.remote.ts`    | Remote functions: `getLevels` (waterstanden) en `getAis` (live AIS-stroom)          |
+| `src/lib/simulation.svelte.ts` | Toestand van de pagina en de koppeling met de simulatie-worker                      |
+| `src/lib/map`                  | Dunne Svelte-laag om Leaflet (kaart, lagen, markers, popup)                         |
+| `src/lib/geo`                  | Geometrie: live uit OpenStreetMap (Overpass), met een ingebouwde schets als reserve |
+| `src/lib/sim`                  | 2D-ondiepwatermodel in een Web Worker                                               |
+| `src/lib/boats`                | AIS-berichten, schatting van waterverplaatsing en massa, virtuele boten             |
+| `src/lib/levels`               | Streefpeilen als startwaarde                                                        |
+| `src/lib/ui`                   | Kaartlaag met pijlen/deeltjes, schermvergrendeling                                  |
+| `src/lib/server`               | Alleen op de server: waterstanden ophalen, de gedeelde aisstream.io-verbinding      |
 
 **Model.** Het water wordt gemodelleerd met de diepte-gemiddelde ondiepwatervergelijkingen op een
 rooster van 3 m. De Vecht en het ARK worden op afstand van de gracht op hun ingestelde peil gehouden;
@@ -57,7 +67,7 @@ Lees de uitkomsten als **indicatief**. De belangrijkste onzekerheden:
 - **De schutsluis** aan de Vecht-kant is een rijksmonument; of hij open of dicht staat is niet bekend.
   Bij een dichte sluis is er vrijwel geen doorstroming.
 - **Peilen.** Zonder live gegevens staan Vecht en ARK beide op −0,40 m NAP (aanname). Live peilen
-  vereisen `server/` (zie [Docker](#docker)). Het dichtstbijzijnde Vecht-meetpunt van HDSR ligt bij
+  vereisen de server (zie [Live AIS en waterstanden](#live-ais-en-waterstanden)). Het dichtstbijzijnde Vecht-meetpunt van HDSR ligt bij
   de Daalseweg in Oud-Zuilen, zo'n 9 km stroomopwaarts; het ARK-meetpunt van RWS ligt bij Maarssen.
 - **Plezierboten** in de gracht hebben meestal geen AIS; gebruik daarvoor de virtuele boten.
 - **AIS-boten in het gesimuleerde water** volgen AIS niet meer: zodra een boot het rekengebied in
@@ -89,21 +99,28 @@ Lees de uitkomsten als **indicatief**. De belangrijkste onzekerheden:
 
 ## Live AIS en waterstanden
 
-De browser haalt AIS en waterstanden op bij `server/` (`/ais` en `/levels`), dat de site en beide
-endpoints op hetzelfde adres serveert (Docker of `pnpm start`, zie [Docker](#docker)). `pnpm run dev`
-start `server/` zelf op poort 8787 en stuurt `/ais` en `/levels` daarheen door. Zet in `.env`
-`VITE_AIS_PROXY_URL=/ais` en de variabelen uit de tabel onder [Docker](#docker). De versie op GitHub
-Pages heeft geen server en dus geen live gegevens.
+De pagina haalt waterstanden en AIS op via twee remote functions in `src/routes/data.remote.ts`, die
+op de server draaien (`pnpm run dev`, `pnpm start` of Docker); zet de variabelen uit de tabel onder
+[Docker](#docker) in `.env`.
 
-Standaard gebruikt `/levels` het RWS-meetpunt `maarssen.kanaal` voor het ARK en de HDSR-tijdreeks
+- `getLevels` (een `query`) haalt de peilen op bij de meetpunten; de knop _Live peilen ophalen_
+  roept hem aan.
+- `getAis` (een `query.live`) houdt één verbinding met aisstream.io open voor alle bezoekers, voegt
+  de berichten per schip samen en stuurt elke seconde de actuele lijst boten naar de browser, als
+  Server-Sent Events. De API-sleutel blijft op de server. Zonder `AISSTREAM_API_KEY` staat live AIS
+  uit.
+
+Achter een Nginx-proxy (Nginx Proxy Manager) mag de AIS-stroom niet gebufferd worden; de app zet
+daarvoor zelf de header `X-Accel-Buffering: no`.
+
+Standaard gebruikt `getLevels` het RWS-meetpunt `maarssen.kanaal` voor het ARK en de HDSR-tijdreeks
 van de Vecht bij de Daalseweg (Oud-Zuilen); met `RWS_ARK_LOCATION_CODE` en `HDSR_VECHT_TIMESERIES_UUID`
-kies je andere meetpunten. Is een meetpunt niet bereikbaar, dan geeft `/levels` voor die kant het
+kies je andere meetpunten. Is een meetpunt niet bereikbaar, dan geeft `getLevels` voor die kant het
 streefpeil terug (bron `ark-fallback` of `vecht-fallback`).
 
 ## Docker
 
-Het image bevat één Node-proces (`server/`) dat de gebouwde site serveert en de endpoints `/levels`
-en `/ais` levert op hetzelfde adres.
+Het image bevat één Node-proces (de SvelteKit-server) dat de pagina en de remote functions serveert.
 
 Lokaal testen met Docker Compose: zet de variabelen hieronder in `.env` en bouw het image uit de
 werkmap. `compose.yaml` is een aparte dev-omgeving (project `dannegracht-waterstroom-dev`, image
@@ -125,16 +142,7 @@ Productie draait niet vanuit deze map maar vanuit een deploymap op de NAS, met e
 `REF=<branch|tag|sha> docker compose up -d` voor een andere commit. De Docker-opzet volgt de
 scaffold in `~/workspaces/scaffold`.
 
-Zonder Docker: `pnpm run build && pnpm start` (poort 8080, zelfde variabelen), met
-`VITE_AIS_PROXY_URL=/ais` tijdens de build.
-
-De GitHub Actions-workflow `.github/workflows/docker.yml` bouwt bij elke push naar `main` (en bij
-tags `v*`) een image voor `linux/amd64` en `linux/arm64` en zet het op Docker Hub; bij pull requests
-wordt het image alleen gebouwd. Stel daarvoor in de repository-instellingen in:
-
-- secret `DOCKERHUB_USERNAME` – je Docker Hub-gebruikersnaam
-- secret `DOCKERHUB_TOKEN` – een Docker Hub access token (Account settings → Personal access tokens)
-- optioneel variabele `DOCKER_IMAGE` – imagenaam, standaard `<gebruikersnaam>/dannegracht-waterstroom`
+Zonder Docker: `pnpm run build && pnpm start` (poort 3000, of `PORT=...`; zelfde variabelen).
 
 ## Ontwikkelen
 

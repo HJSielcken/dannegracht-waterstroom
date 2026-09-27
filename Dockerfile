@@ -19,39 +19,31 @@ COPY --from=git-archive /src /
 
 FROM ${SOURCE} AS source
 
-# --- Base: Node with pnpm (keep in sync with packageManager in package.json) ---
-FROM node:26-alpine AS base
+# --- Build: SvelteKit app (adapter-node) ---
+# adapter-node bundles the devDependencies into build/; `dependencies` (ws) stay in node_modules.
+# pnpm: keep the version in sync with packageManager in package.json.
+FROM node:26-alpine AS build
 RUN npm install -g pnpm@12.6.0 && npm cache clean --force
 WORKDIR /app
 COPY --from=source /package.json /pnpm-lock.yaml /pnpm-workspace.yaml ./
-
-# --- Build: static Vite bundle ---
-FROM base AS build
 RUN pnpm install --frozen-lockfile
-
 COPY --from=source / .
+RUN pnpm run build && pnpm prune --prod
 
-# The front end talks to the /ais and /levels endpoints of server/ on the same origin.
-ARG VITE_AIS_PROXY_URL=/ais
-ENV VITE_AIS_PROXY_URL=${VITE_AIS_PROXY_URL}
-RUN pnpm run build
-
-# --- Production dependencies only ---
-FROM base AS deps
-RUN pnpm install --prod --frozen-lockfile
-
-# --- Runtime: one Node process serves the app, /levels and /ais ---
+# --- Run: one Node process serves the page and the remote functions (levels, live AIS) ---
 FROM node:26-alpine
 WORKDIR /app
-ENV NODE_ENV=production PORT=8080
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080
 
-COPY --from=source /package.json ./
-COPY --from=deps /app/node_modules ./node_modules
-COPY --from=source /server ./server
-COPY --from=build /app/dist ./dist
+COPY --from=build /app/package.json ./
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/build ./build
+# Files keep the build folder's permissions, which on the NAS can be owner-only (700);
+# make the app readable for the `node` user whatever they were.
+RUN chmod -R a+rX /app
 
 USER node
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
   CMD wget -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1
-CMD ["node", "server/index.ts"]
+CMD ["node", "build"]
