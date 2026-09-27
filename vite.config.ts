@@ -22,5 +22,9 @@ export default defineConfig({
   // forwarded ports (5173 here) are reachable from outside.
   server: { host: true, port: 5173, strictPort: true },
   preview: { host: true, port: 5173, strictPort: true },
+  // svelte-maplibre-gl/vite imports the maplibre worker with `?worker&url`,
+  // which the dependency optimizer (rolldown) can't load, and a pre-bundled
+  // maplibre-gl looks for its worker in the wrong place. Serve both as-is.
+  optimizeDeps: { exclude: ['maplibre-gl', 'svelte-maplibre-gl/vite'] },
   test: { environment: 'node', include: ['src/**/*.test.ts'] },
 });
