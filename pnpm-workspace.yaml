@@ -1,2 +1,4 @@
+# Refuse to install on a Node older than engines.node in package.json.
+engineStrict: true
 allowBuilds:
   esbuild: true
