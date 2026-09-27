@@ -1,5 +1,6 @@
 <!-- Water levels of the Vecht and the ARK, river currents and the lock. -->
 <script lang="ts">
+  import { onMount } from 'svelte';
   import type { Simulation } from '$lib/simulation.svelte';
   import { getLevels } from './data.remote';
   import Slider from './Slider.svelte';
@@ -16,18 +17,26 @@
     sim.setCurrents({ ...sim.currents, [side]: cms / 100 });
   }
 
+  const FETCHING = 'Live peilen ophalen…';
+
   async function fetchLive() {
     fetching = true;
-    sim.levelsSource = 'Live peilen ophalen…';
+    sim.levelsSource = FETCHING;
     try {
       const live = await getLevels();
+      // Levels set by hand (or swapped) while waiting win over the answer.
+      if (sim.levelsSource !== FETCHING) return;
       sim.setLevels(live.levels, `Bron: ${live.source} (${live.measuredAt}).`);
     } catch {
-      sim.levelsSource = 'Live peilen niet beschikbaar (server niet bereikbaar).';
+      if (sim.levelsSource === FETCHING)
+        sim.levelsSource = 'Live peilen niet beschikbaar (server niet bereikbaar).';
     } finally {
       fetching = false;
     }
   }
+
+  // Start with the live levels instead of the streefpeil.
+  onMount(() => void fetchLive());
 
   const nap = (m: number) => `${m.toFixed(3)} m`;
   const cms = (ms: number) => `${(ms * 100).toFixed(1)} cm/s`;
