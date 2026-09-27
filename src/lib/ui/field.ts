@@ -41,6 +41,15 @@ export function directionDeg(u: number, v: number): number {
   return ((Math.atan2(u, v) * 180) / Math.PI + 360) % 360;
 }
 
+/**
+ * Rotation that shows bearing `toDeg`, reached from rotation `fromDeg` (not wrapped to
+ * 0–360) by the shortest turn: 359° → 1° gives 361°, not 1°. Lets a CSS transition turn a
+ * marker the short way round instead of spinning it.
+ */
+export function turnTowards(fromDeg: number, toDeg: number): number {
+  return fromDeg + ((((toDeg - fromDeg) % 360) + 540) % 360) - 180;
+}
+
 const COMPASS = ['N', 'NO', 'O', 'ZO', 'Z', 'ZW', 'W', 'NW'];
 
 /** Dutch 8-point compass label for a bearing. */

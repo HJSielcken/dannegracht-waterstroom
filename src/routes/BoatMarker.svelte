@@ -1,7 +1,9 @@
 <!-- A boat on the map: a top-view hull, true to scale when zoomed in, turned to its course. -->
 <script lang="ts">
+  import { untrack } from 'svelte';
   import Marker from '$lib/map/Marker.svelte';
   import type { Boat } from '$lib/types';
+  import { turnTowards } from '$lib/ui/field';
 
   interface Props {
     boat: Boat;
@@ -21,9 +23,15 @@
   const widthPx = $derived(Math.max(lengthPx * 0.42, lengthPx * (boat.beamM / boat.lengthM)));
   const hull = $derived(boat.source === 'ais' ? 'var(--boat-ais)' : 'var(--boat-virtual)');
 
+  /** Rotation of the hull, not wrapped, so the CSS transition turns it the short way round. */
+  let angle = 0;
+  const turnTo = (courseDeg: number) => (angle = turnTowards(angle, courseDeg));
+
   // Rebuilt (by Marker) only when the size, number or kind changes; the course is set on
-  // the element below, so it can turn smoothly without a new icon every frame.
-  const html = $derived(`<div class="boat-icon__rot">
+  // the element below, so it can turn smoothly without a new icon every frame. A rebuilt icon
+  // starts at the current angle, or it would turn there from 0°.
+  const html = $derived(`<div class="boat-icon__rot"
+      style="transform: rotate(${untrack(() => turnTo(boat.courseDeg)).toFixed(1)}deg)">
       <svg class="boat-icon__svg" viewBox="0 0 20 48" preserveAspectRatio="none"
         width="${widthPx.toFixed(1)}" height="${lengthPx.toFixed(1)}">
         <path d="M10 1 C16 9 18.5 17 18.5 28 L18.5 43 Q10 47.5 1.5 43 L1.5 28 C1.5 17 4 9 10 1 Z"
@@ -46,7 +54,7 @@
   let element = $state<HTMLElement>();
   $effect(() => {
     const rot = element?.querySelector<HTMLElement>('.boat-icon__rot');
-    if (rot) rot.style.transform = `rotate(${boat.courseDeg.toFixed(1)}deg)`;
+    if (rot) rot.style.transform = `rotate(${turnTo(boat.courseDeg).toFixed(1)}deg)`;
   });
 </script>
 

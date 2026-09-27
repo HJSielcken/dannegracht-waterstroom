@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowField } from '../types';
-import { compassLabel, directionDeg, velocityAt } from './field';
+import { compassLabel, directionDeg, turnTowards, velocityAt } from './field';
 
 function field(): FlowField {
   // 2 x 2 cells of 10 m, only the bottom-left cell dry.
@@ -47,5 +47,22 @@ describe('velocityAt', () => {
     const f = field();
     expect(velocityAt(f, { x: 2, y: 2 })).toBeNull();
     expect(velocityAt(f, { x: -50, y: -50 })).toBeNull();
+  });
+});
+
+describe('turnTowards', () => {
+  it('takes the short way across north', () => {
+    expect(turnTowards(359, 1)).toBe(361);
+    expect(turnTowards(1, 359)).toBe(-1);
+  });
+
+  it('keeps turning from an unwrapped rotation', () => {
+    expect(turnTowards(361, 10)).toBe(370);
+    expect(turnTowards(-350, 20)).toBe(-340);
+  });
+
+  it('turns at most half a circle', () => {
+    expect(Math.abs(turnTowards(0, 180))).toBe(180);
+    expect(turnTowards(90, 90)).toBe(90);
   });
 });
