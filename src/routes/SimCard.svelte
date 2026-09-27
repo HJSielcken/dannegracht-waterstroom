@@ -1,6 +1,7 @@
 <!-- Pause/start, what the map shows, and the time acceleration. -->
 <script lang="ts">
   import type { Simulation } from '$lib/simulation.svelte';
+  import Slider from './Slider.svelte';
 
   interface Props {
     sim: Simulation;
@@ -19,25 +20,25 @@
 
 <section class="card">
   <h2>Simulatie</h2>
-  <div class="row">
-    <button type="button" onclick={() => sim.toggleRunning()}>
+  <div class="actions">
+    <button type="button" class="primary" onclick={() => sim.toggleRunning()}>
       {sim.running ? 'Pauze' : 'Start'}
     </button>
-    <label class="check"><input type="checkbox" bind:checked={showArrows} /> pijlen</label>
-    <label class="check"><input type="checkbox" bind:checked={showParticles} /> deeltjes</label>
-    <label class="check"><input type="checkbox" bind:checked={showTiles} /> achtergrondkaart</label>
   </div>
-  <label class="slider">
-    <span>Tijdversnelling</span>
-    <input
-      type="range"
-      min="1"
-      max="20"
-      step="1"
-      value={sim.config.timeScale}
-      oninput={(e) => sim.setTimeScale(e.currentTarget.valueAsNumber)}
-    />
-    <output>{sim.config.timeScale}×</output>
-  </label>
   <p class="hint">{sim.simTimeLabel}</p>
+  <Slider
+    label="Tijdversnelling"
+    value={sim.config.timeScale}
+    min={1}
+    max={20}
+    step={1}
+    display={`${sim.config.timeScale}×`}
+    oninput={(v) => sim.setTimeScale(v)}
+  />
+  <h3>Op de kaart</h3>
+  <div class="checks">
+    <label class="check"><input type="checkbox" bind:checked={showArrows} /> Pijlen</label>
+    <label class="check"><input type="checkbox" bind:checked={showParticles} /> Deeltjes</label>
+    <label class="check"><input type="checkbox" bind:checked={showTiles} /> Achtergrondkaart</label>
+  </div>
 </section>

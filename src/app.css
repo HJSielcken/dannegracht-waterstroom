@@ -83,22 +83,27 @@ body {
 
 .sidebar {
   overflow-y: auto;
-  padding: 16px;
+  padding: 16px 14px;
   background: var(--bg);
+}
+
+.sidebar__head {
+  margin: 0 0 14px;
 }
 
 .sidebar__head h1 {
   margin: 0;
-  font-size: 22px;
+  font-size: 20px;
+  line-height: 1.2;
 }
 
 .sub {
-  margin: 2px 0 6px;
+  margin: 2px 0 0;
   color: var(--muted);
 }
 
 .status {
-  margin: 0 0 12px;
+  margin: 6px 0 0;
   font-size: 12px;
   color: var(--muted);
 }
@@ -107,23 +112,33 @@ body {
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 12px;
+  padding: 12px 14px;
   margin-bottom: 12px;
 }
 
 .card h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
   margin: 0 0 8px;
   font-size: 15px;
 }
 
+/* Sub-section: a thin rule above it, so a card reads as a few groups. */
 .card h3 {
-  margin: 12px 0 6px;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 14px 0 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
   font-size: 13px;
 }
 
 .card h2 small,
 .card h3 small {
   color: var(--muted);
+  font-size: 12px;
   font-weight: normal;
 }
 
@@ -137,56 +152,82 @@ body {
   color: inherit;
 }
 
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-  margin: 6px 0;
+/* Buttons side by side, equally wide. */
+.actions {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 8px;
+  margin: 10px 0 6px;
 }
 
-.row input[type='search'] {
-  flex: 1;
+/* A labelled select: label left, control filling the rest. */
+.field {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+  font-size: 13px;
+}
+
+.field select {
+  width: 100%;
   min-width: 0;
 }
 
 button,
-select,
-input[type='search'] {
+select {
   font: inherit;
   color: var(--text);
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 6px;
-  padding: 5px 9px;
+  padding: 6px 10px;
 }
 
 button {
   cursor: pointer;
 }
 
-button:hover {
+button:hover:not(:disabled) {
   border-color: var(--accent);
 }
 
-.slider {
-  display: grid;
-  grid-template-columns: 1fr 1.3fr 64px;
-  gap: 8px;
-  align-items: center;
-  margin: 4px 0;
+button:disabled {
+  opacity: 0.6;
+  cursor: progress;
 }
 
-.slider output {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  /* White in light mode, dark on the lighter accent in dark mode. */
+  color: var(--panel);
+  font-weight: 600;
+}
+
+button.primary:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 6px 0;
 }
 
 .check {
   display: inline-flex;
-  gap: 4px;
+  gap: 6px;
   align-items: center;
   font-size: 13px;
+}
+
+.check input {
+  margin: 0;
+  accent-color: var(--accent);
 }
 
 .map {
@@ -200,30 +241,39 @@ button:hover {
 
 .probes {
   display: grid;
-  gap: 8px;
+  margin-top: 4px;
 }
 
 .boats {
   list-style: none;
   margin: 6px 0 0;
   padding: 0;
-  font-size: 12px;
 }
 
 .boats li {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 2px 0;
-  border-bottom: 1px dashed var(--border);
+  gap: 8px;
+  padding: 5px 0;
+  border-top: 1px solid var(--border);
+}
+
+.boats__text {
+  display: grid;
+  min-width: 0;
 }
 
 .boats__name {
-  flex: 1;
-  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 13px;
+}
+
+.boats__meta {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .boat-badge,

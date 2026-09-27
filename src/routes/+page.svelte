@@ -48,10 +48,7 @@
 
     <section class="card">
       <h2>Meetpunten</h2>
-      <p class="hint">
-        Klik op een punt op de kaart om daar de watersnelheid te zien; volg het eventueel als
-        meetpunt.
-      </p>
+      <p class="hint">Klik op de kaart om de stroming op een punt te zien en het te volgen.</p>
       <div class="probes">
         {#each sim.probes as probe (probe.id)}
           <ProbeRow
@@ -65,8 +62,8 @@
       </div>
     </section>
 
-    <LevelsCard {sim} />
     <BoatsCard {sim} {aisStatus} />
+    <LevelsCard {sim} />
     <SimCard {sim} bind:showArrows bind:showParticles bind:showTiles />
 
     <footer class="hint">

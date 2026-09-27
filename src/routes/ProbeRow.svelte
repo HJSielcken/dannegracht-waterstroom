@@ -126,28 +126,23 @@
         style:opacity={sample?.wet && sample.speedMs < 0.001 ? '0.2' : '1'}
       />
     </svg>
-    <div>
+    <div class="values">
       {#if !sample}
-        <div class="speed">–</div>
-        <div class="dir">–</div>
-        <div class="axis">–</div>
+        <div class="line"><span class="speed">–</span></div>
+        <div class="dir">wacht op de simulatie…</div>
       {:else if !sample.wet}
-        <div class="speed">op het land</div>
-        <div class="dir">kies een punt op het water</div>
-        <div class="axis"></div>
+        <div class="line"><span class="speed">op het land</span></div>
+        <div class="dir">sleep het meetpunt naar het water</div>
       {:else}
-        <div class="speed">{cmsLabel(sample.speedMs)}</div>
-        <div class="dir">
-          naar {compassLabel(sample.directionDeg)} ({sample.directionDeg.toFixed(0)}°) · peil {sample.levelNapM.toFixed(
-            3,
-          )} m NAP
+        <div class="line">
+          <span class="speed">{cmsLabel(sample.speedMs)}</span>
+          <span class="axis" data-sign={sign}>
+            {sign === 'still' ? 'vrijwel stil' : sign === 'ark' ? '→ naar ARK' : '← naar Vecht'}
+          </span>
         </div>
-        <div class="axis" data-sign={sign}>
-          {sign === 'still'
-            ? 'vrijwel stilstaand'
-            : sign === 'ark'
-              ? '→ richting Amsterdam-Rijnkanaal'
-              : '← richting Vecht'}
+        <div class="dir">
+          naar {compassLabel(sample.directionDeg)} ({sample.directionDeg.toFixed(0)}°) · peil
+          {sample.levelNapM.toFixed(3)} m NAP
         </div>
       {/if}
     </div>
@@ -169,9 +164,8 @@
 
 <style>
   .probe {
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 8px;
+    padding: 10px 0 6px;
+    border-top: 1px solid var(--border);
   }
 
   header {
@@ -185,11 +179,17 @@
   }
 
   .name {
+    min-width: 0;
     border: 0;
     padding: 0;
     background: none;
+    font-size: 13px;
     font-weight: 600;
     text-align: left;
+  }
+
+  .name:hover {
+    color: var(--accent);
   }
 
   .remove {
@@ -198,6 +198,12 @@
     background: none;
     padding: 0 4px;
     color: var(--muted);
+    font-size: 16px;
+    line-height: 1;
+  }
+
+  .remove:hover {
+    color: var(--text);
   }
 
   .body {
@@ -208,9 +214,19 @@
   }
 
   .dial {
-    width: 46px;
-    height: 46px;
+    width: 38px;
+    height: 38px;
     flex: none;
+  }
+
+  .values {
+    min-width: 0;
+  }
+
+  .line {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
   }
 
   .dial circle {
@@ -229,7 +245,7 @@
   }
 
   .speed {
-    font-size: 18px;
+    font-size: 17px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
@@ -240,8 +256,9 @@
   }
 
   .axis {
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 600;
+    color: var(--muted);
   }
 
   .axis[data-sign='ark'] {
@@ -260,7 +277,7 @@
   .spark {
     display: block;
     width: 100%;
-    height: 44px;
+    height: 34px;
     cursor: crosshair;
   }
 
