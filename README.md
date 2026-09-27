@@ -35,7 +35,7 @@ zijn _remote functions_, een experimentele functie van SvelteKit; daarom staat d
 | `src/routes`                   | De pagina: kaart en zijpaneel als Svelte-componenten                                |
 | `src/routes/data.remote.ts`    | Remote functions: `getLevels` (waterstanden) en `getAis` (live AIS-stroom)          |
 | `src/lib/simulation.svelte.ts` | Toestand van de pagina en de koppeling met de simulatie-worker                      |
-| `src/lib/map`                  | Dunne Svelte-laag om Leaflet (kaart, lagen, markers, popup)                         |
+| `src/lib/map`                  | Kaartonderdelen bovenop svelte-maplibre-gl (stromingsoverlay, tooltip)              |
 | `src/lib/geo`                  | Geometrie: live uit OpenStreetMap (Overpass), met een ingebouwde schets als reserve |
 | `src/lib/sim`                  | 2D-ondiepwatermodel in een Web Worker                                               |
 | `src/lib/boats`                | AIS-berichten, schatting van waterverplaatsing en massa, virtuele boten             |

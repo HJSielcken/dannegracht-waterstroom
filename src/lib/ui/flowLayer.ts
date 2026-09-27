@@ -1,4 +1,4 @@
-import L from 'leaflet';
+import type { Map as MapLibreMap, Point } from 'maplibre-gl';
 import type { FlowField, LatLon, Vec2 } from '../types';
 import { cellCentre, speedColour, velocityAt } from './field';
 
@@ -26,13 +26,17 @@ const TRAIL_LENGTH = 10;
 /**
  * Canvas overlay that draws the flow field as arrows and animated tracer particles.
  * Particles move with the local velocity, exaggerated so slow canal flow is still visible.
+ * The canvas sits right above the map's WebGL canvas (under markers and popups) and is
+ * redrawn every frame, so it follows panning and zooming without extra work. It assumes a
+ * north-up map without pitch.
  */
-export class FlowLayer extends L.Layer {
+export class FlowLayer {
   private canvas = document.createElement('canvas');
+  private map: MapLibreMap | null = null;
   private field: FlowField | null = null;
   private wetCells: number[] = [];
   private particles: Particle[] = [];
-  /** Wet cells that carry an arrow at the current view; rebuilt on pan/zoom. */
+  /** Wet cells that carry an arrow at the current view; rebuilt after a pan or zoom. */
   private arrowCells: number[] | null = null;
   private frame = 0;
   private lastTs = 0;
@@ -42,25 +46,25 @@ export class FlowLayer extends L.Layer {
   particleSpeedup = 40;
 
   constructor(private opts: FlowLayerOptions) {
-    super();
     this.canvas.className = 'flow-canvas';
   }
 
-  override onAdd(map: L.Map): this {
-    map.getPanes().overlayPane.appendChild(this.canvas);
-    map.on('moveend zoomend resize', this.reset, this);
-    map.on('zoomstart', this.hide, this);
-    this.reset();
+  addTo(map: MapLibreMap): this {
+    this.map = map;
+    map.getCanvas().after(this.canvas);
+    map.on('resize', this.resize);
+    map.on('moveend', this.invalidateArrows);
+    this.resize();
     this.frame = requestAnimationFrame(this.tick);
     return this;
   }
 
-  override onRemove(map: L.Map): this {
+  remove(): void {
     cancelAnimationFrame(this.frame);
-    map.off('moveend zoomend resize', this.reset, this);
-    map.off('zoomstart', this.hide, this);
+    this.map?.off('resize', this.resize);
+    this.map?.off('moveend', this.invalidateArrows);
+    this.map = null;
     this.canvas.remove();
-    return this;
   }
 
   setField(field: FlowField): void {
@@ -78,28 +82,25 @@ export class FlowLayer extends L.Layer {
     return this.opts.maxSpeed ?? 0.3;
   }
 
-  private hide = (): void => {
-    this.canvas.style.visibility = 'hidden';
-  };
-
-  private reset = (): void => {
-    const map = this._map;
-    if (!map) return;
-    const size = map.getSize();
-    const dpr = window.devicePixelRatio || 1;
-    this.canvas.width = size.x * dpr;
-    this.canvas.height = size.y * dpr;
-    this.canvas.style.width = `${size.x}px`;
-    this.canvas.style.height = `${size.y}px`;
-    L.DomUtil.setPosition(this.canvas, map.containerPointToLayerPoint([0, 0]));
-    this.canvas.style.visibility = 'visible';
-    for (const pt of this.particles) pt.trail = [];
+  private invalidateArrows = (): void => {
     this.arrowCells = null;
   };
 
-  private toPx(v: Vec2): L.Point {
+  private resize = (): void => {
+    const map = this.map;
+    if (!map) return;
+    const { clientWidth: w, clientHeight: h } = map.getContainer();
+    const dpr = window.devicePixelRatio || 1;
+    this.canvas.width = w * dpr;
+    this.canvas.height = h * dpr;
+    this.canvas.style.width = `${w}px`;
+    this.canvas.style.height = `${h}px`;
+    this.arrowCells = null;
+  };
+
+  private toPx(v: Vec2): Point {
     const ll = this.opts.toLatLon(v);
-    return this._map.latLngToContainerPoint([ll.lat, ll.lon]);
+    return this.map!.project([ll.lon, ll.lat]);
   }
 
   private spawn(): Particle | null {
@@ -119,10 +120,9 @@ export class FlowLayer extends L.Layer {
     this.frame = requestAnimationFrame(this.tick);
     const dt = Math.min(0.05, (ts - this.lastTs) / 1000 || 0);
     this.lastTs = ts;
-    const map = this._map;
     const field = this.field;
     const ctx = this.canvas.getContext('2d');
-    if (!map || !ctx) return;
+    if (!this.map || !ctx) return;
     const dpr = window.devicePixelRatio || 1;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
@@ -136,7 +136,7 @@ export class FlowLayer extends L.Layer {
    * centre. Unlike a fixed grid stride this also puts arrows along a narrow canal.
    */
   private pickArrowCells(field: FlowField): number[] {
-    const size = this._map.getSize();
+    const size = { x: this.canvas.clientWidth, y: this.canvas.clientHeight };
     const best = new Map<number, { k: number; d: number }>();
     const cols = Math.ceil(size.x / ARROW_SPACING_PX) + 1;
     for (const k of this.wetCells) {

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type L from 'leaflet';
+  import type { Map as MapLibreMap } from 'maplibre-gl';
   import { onMount } from 'svelte';
   import { Simulation } from '$lib/simulation.svelte';
   import BoatsCard from './BoatsCard.svelte';
@@ -11,7 +11,7 @@
   import SimMap from './SimMap.svelte';
 
   const sim = new Simulation();
-  let map = $state.raw<L.Map>();
+  let map = $state.raw<MapLibreMap>();
   let showArrows = $state(true);
   let showParticles = $state(true);
   let showTiles = $state(true);
@@ -55,7 +55,7 @@
             {probe}
             reading={sim.readings[probe.id]}
             axis={sim.axis}
-            onfocus={() => map?.panTo([probe.position.lat, probe.position.lon])}
+            onfocus={() => map?.panTo([probe.position.lon, probe.position.lat])}
             onremove={() => sim.removeProbe(probe.id)}
           />
         {/each}
@@ -71,6 +71,6 @@
       <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-bijdragers.
     </footer>
   </aside>
-  <SidebarResizer onresize={() => map?.invalidateSize()} />
+  <SidebarResizer onresize={() => map?.resize()} />
   <SimMap {sim} {showArrows} {showParticles} {showTiles} bind:map />
 </div>

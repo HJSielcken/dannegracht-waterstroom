@@ -1,15 +1,32 @@
 <!-- The map: water, structures, flow field, probes, boats and the point inspector. -->
 <script lang="ts">
-  import L from 'leaflet';
-  import CircleMarker from '$lib/map/CircleMarker.svelte';
-  import Control from '$lib/map/Control.svelte';
+  import type {
+    GeoJSONSourceSpecification,
+    Map as MapLibreMap,
+    MapLayerMouseEvent,
+    MapMouseEvent,
+    Marker as MapLibreMarker,
+  } from 'maplibre-gl';
+  import { untrack } from 'svelte';
+  import {
+    CircleLayer,
+    CustomControl,
+    FillLayer,
+    GeoJSONSource,
+    LineLayer,
+    MapLibre,
+    Marker,
+    NavigationControl,
+    Popup,
+    RasterLayer,
+    RasterTileSource,
+  } from 'svelte-maplibre-gl';
+  // Loads MapLibre's web worker through Vite; its default worker fails in a Vite build.
+  import 'svelte-maplibre-gl/vite';
   import FlowOverlay from '$lib/map/FlowOverlay.svelte';
-  import LeafletMap from '$lib/map/LeafletMap.svelte';
-  import Marker from '$lib/map/Marker.svelte';
-  import Polygon from '$lib/map/Polygon.svelte';
-  import Popup from '$lib/map/Popup.svelte';
-  import TileLayer from '$lib/map/TileLayer.svelte';
+  import Tooltip from '$lib/map/Tooltip.svelte';
   import type { Simulation } from '$lib/simulation.svelte';
+  import type { LatLon } from '$lib/types';
   import { compassLabel, speedColour } from '$lib/ui/field';
   import BoatMarker from './BoatMarker.svelte';
 
@@ -18,7 +35,7 @@
     showArrows: boolean;
     showParticles: boolean;
     showTiles: boolean;
-    map?: L.Map;
+    map?: MapLibreMap;
   }
 
   let { sim, showArrows, showParticles, showTiles, map = $bindable() }: Props = $props();
@@ -30,58 +47,145 @@
     .join(', ');
 
   const css = getComputedStyle(document.documentElement);
-  const waterStyle: L.PolylineOptions = {
-    color: css.getPropertyValue('--water-edge').trim(),
-    fillColor: css.getPropertyValue('--water').trim(),
-    fillOpacity: 0.55,
-    weight: 1,
-    interactive: false,
-  };
+  const waterColour = css.getPropertyValue('--water').trim();
+  const waterEdge = css.getPropertyValue('--water-edge').trim();
+
+  const toLngLat = (p: LatLon): [number, number] => [p.lon, p.lat];
+
+  // The map keeps its own camera after this; a new scene doesn't move it.
+  const initialCenter = untrack(() => toLngLat(sim.scene.origin));
+
+  const water = $derived<GeoJSONSourceSpecification['data']>({
+    type: 'FeatureCollection',
+    features: sim.scene.waterBodies.map((wb) => ({
+      type: 'Feature',
+      properties: {},
+      geometry: {
+        type: 'Polygon',
+        // GeoJSON rings are closed, the scene's are not.
+        coordinates: wb.rings.map((r) => [...r, r[0]!].map(toLngLat)),
+      },
+    })),
+  });
+
+  const structures = $derived<GeoJSONSourceSpecification['data']>({
+    type: 'FeatureCollection',
+    features: sim.scene.structures.map((s, index) => {
+      const isLock = s.kind === 'lock';
+      const blocked = isLock ? !sim.lockOpen : s.blocksFlow;
+      return {
+        type: 'Feature',
+        properties: { index, radius: isLock ? 7 : 4, colour: blocked ? '#c0392b' : '#555' },
+        geometry: { type: 'Point', coordinates: toLngLat(s.position) },
+      };
+    }),
+  });
+
+  /** Index of the structure under the pointer. */
+  let hoveredStructure = $state<number | null>(null);
+  const structureTip = $derived.by(() => {
+    const s = hoveredStructure === null ? undefined : sim.scene.structures[hoveredStructure];
+    if (!s) return null;
+    const state = s.kind === 'lock' ? (sim.lockOpen ? ' (open)' : ' (dicht)') : '';
+    return { lnglat: toLngLat(s.position), text: `${s.name}${state}` };
+  });
+  const structureIndex = (e: MapLayerMouseEvent) =>
+    e.features?.[0]?.properties['index'] as number | undefined;
 
   /** Metres per screen pixel at the map centre, updated on zoom. */
   let metresPerPixel = $state(1);
   function measure() {
     if (!map) return;
-    const c = map.getCenter();
-    const p = map.latLngToContainerPoint(c);
-    metresPerPixel = c.distanceTo(map.containerPointToLatLng([p.x + 100, p.y])) / 100;
+    const { clientWidth: w, clientHeight: h } = map.getContainer();
+    const a = map.unproject([w / 2, h / 2]);
+    metresPerPixel = a.distanceTo(map.unproject([w / 2 + 100, h / 2])) / 100;
   }
 
-  // Zoom to the Dannegracht, where the interesting flow is (once, for the first scene).
+  // Once the map exists: keep it north-up (FlowLayer draws arrows for a north-up map) and zoom
+  // to the Dannegracht, where the interesting flow is.
   let fitted = false;
   $effect(() => {
     if (!map || fitted) return;
     fitted = true;
-    const gracht = sim.scene.waterBodies.filter((w) => w.kind === 'dannegracht');
-    const pts = gracht.flatMap((w) =>
-      w.rings.flat().map((p) => [p.lat, p.lon] as [number, number]),
-    );
-    if (pts.length) map.fitBounds(L.latLngBounds(pts), { padding: [40, 40] });
+    map.touchZoomRotate.disableRotation();
+    map.keyboard.disableRotation();
+    const pts = sim.scene.waterBodies
+      .filter((w) => w.kind === 'dannegracht')
+      .flatMap((w) => w.rings.flat());
+    if (pts.length) {
+      const lats = pts.map((p) => p.lat);
+      const lons = pts.map((p) => p.lon);
+      map.fitBounds(
+        [
+          [Math.min(...lons), Math.min(...lats)],
+          [Math.max(...lons), Math.max(...lats)],
+        ],
+        { padding: 40, animate: false },
+      );
+    }
     measure();
-    map.on('zoomend', measure);
   });
 
-  const inspectLatLng = $derived(
-    sim.inspect ? ([sim.inspect.position.lat, sim.inspect.position.lon] as [number, number]) : null,
-  );
+  function onMapClick(e: MapMouseEvent) {
+    // Markers, popups and controls sit inside the map container, but aren't clicks on the map.
+    const target = e.originalEvent.target as Element;
+    if (target.closest('.maplibregl-marker, .maplibregl-popup, .maplibregl-ctrl')) return;
+    sim.inspectAt({ lat: e.lngLat.lat, lon: e.lngLat.lng });
+  }
 </script>
 
-<LeafletMap
+<MapLibre
   class="map"
-  center={[sim.scene.origin.lat, sim.scene.origin.lon]}
-  zoom={16}
-  options={{ zoomControl: true, preferCanvas: true }}
+  center={initialCenter}
+  zoom={15}
+  maxZoom={18}
+  maxPitch={0}
+  dragRotate={false}
+  touchPitch={false}
+  autoloadGlobalCss={false}
+  cursor={structureTip ? 'pointer' : undefined}
   bind:map
-  onclick={(e) => sim.inspectAt({ lat: e.latlng.lat, lon: e.latlng.lng })}
+  onclick={onMapClick}
+  onzoom={measure}
 >
-  {#if showTiles}
-    <TileLayer
-      url={'https://tile.openstreetmap.org/{z}/{x}/{y}.png'}
-      options={{ maxZoom: 19, opacity: 0.55, attribution: '© OpenStreetMap-bijdragers' }}
-    />
-  {/if}
+  <NavigationControl position="top-left" showCompass={false} />
 
-  <!-- Before the scene, so its canvas lies under the water polygons as it always has. -->
+  <RasterTileSource
+    tiles={['https://tile.openstreetmap.org/{z}/{x}/{y}.png']}
+    tileSize={256}
+    maxzoom={19}
+    attribution="© OpenStreetMap-bijdragers"
+  >
+    <RasterLayer
+      paint={{ 'raster-opacity': 0.55 }}
+      layout={{ visibility: showTiles ? 'visible' : 'none' }}
+    />
+  </RasterTileSource>
+
+  <GeoJSONSource data={water}>
+    <FillLayer paint={{ 'fill-color': waterColour, 'fill-opacity': 0.55 }} />
+    <LineLayer paint={{ 'line-color': waterEdge, 'line-width': 1 }} />
+  </GeoJSONSource>
+
+  <GeoJSONSource data={structures}>
+    <CircleLayer
+      paint={{
+        'circle-radius': ['get', 'radius'],
+        'circle-color': ['get', 'colour'],
+        'circle-opacity': 0.9,
+        'circle-stroke-color': ['get', 'colour'],
+        'circle-stroke-width': 2,
+      }}
+      onmousemove={(e) => (hoveredStructure = structureIndex(e) ?? null)}
+      onmouseleave={() => (hoveredStructure = null)}
+      onclick={(e) => {
+        const s = sim.scene.structures[structureIndex(e) ?? -1];
+        if (s?.kind === 'lock') sim.setLockOpen(!sim.lockOpen);
+      }}
+    />
+  </GeoJSONSource>
+
+  <!-- A canvas right above the map's layers, under the markers. -->
   <FlowOverlay
     field={sim.field}
     toLatLon={sim.unproject}
@@ -90,41 +194,23 @@
     {showParticles}
   />
 
-  <!-- Keyed, so a new scene is drawn in the same order: water, then structures. -->
-  {#key sim.scene}
-    {#each sim.scene.waterBodies as wb, i (i)}
-      <Polygon
-        latlngs={wb.rings.map((r) => r.map((p) => [p.lat, p.lon] as [number, number]))}
-        options={waterStyle}
-      />
-    {/each}
-    {#each sim.scene.structures as s, i (i)}
-      {@const isLock = s.kind === 'lock'}
-      {@const blocked = isLock ? !sim.lockOpen : s.blocksFlow}
-      <CircleMarker
-        latlng={[s.position.lat, s.position.lon]}
-        options={{
-          radius: isLock ? 7 : 4,
-          color: blocked ? '#c0392b' : '#555',
-          fillOpacity: 0.9,
-          weight: 2,
-        }}
-        tooltip={`${s.name}${isLock ? (sim.lockOpen ? ' (open)' : ' (dicht)') : ''}`}
-        onclick={() => {
-          if (isLock) sim.setLockOpen(!sim.lockOpen);
-        }}
-      />
-    {/each}
-  {/key}
+  {#if structureTip}
+    <Tooltip lnglat={structureTip.lnglat} open offset={10} lines={[structureTip.text]} />
+  {/if}
 
   {#each sim.probes as probe (probe.id)}
     <Marker
-      latlng={[probe.position.lat, probe.position.lon]}
-      html={`<div class="probe-marker">${probe.label ?? ''}</div>`}
-      size={22}
-      options={{ draggable: true, title: probe.name }}
-      ondragend={(ll) => sim.moveProbe(probe.id, { lat: ll.lat, lon: ll.lng })}
-    />
+      lnglat={toLngLat(probe.position)}
+      draggable
+      ondragend={(e) => {
+        const ll = (e.target as MapLibreMarker).getLngLat();
+        sim.moveProbe(probe.id, { lat: ll.lat, lon: ll.lng });
+      }}
+    >
+      {#snippet content()}
+        <div class="probe-marker" title={probe.name}>{probe.label ?? ''}</div>
+      {/snippet}
+    </Marker>
   {/each}
 
   {#each sim.boats as boat (boat.id)}
@@ -132,8 +218,11 @@
   {/each}
 
   <Popup
-    latlng={inspectLatLng}
-    options={{ className: 'inspect-popup', autoPan: false, maxWidth: 260 }}
+    lnglat={toLngLat(sim.inspect?.position ?? sim.scene.origin)}
+    open={sim.inspect !== null}
+    class="inspect-popup"
+    maxWidth="260px"
+    closeOnClick={false}
     onclose={() => sim.inspectAt(null)}
   >
     {#if sim.inspect}
@@ -158,7 +247,7 @@
     {/if}
   </Popup>
 
-  <Control position="bottomleft" class="flow-legend">
+  <CustomControl position="bottom-left" group={false} class="flow-legend">
     <div class="flow-legend__title">Stroomsnelheid</div>
     <div class="flow-legend__bar" style:background="linear-gradient(to right, {legendStops})"></div>
     <div class="flow-legend__ticks">
@@ -167,5 +256,5 @@
       >
     </div>
     <div class="flow-legend__note">Langere pijl = snellere stroming</div>
-  </Control>
-</LeafletMap>
+  </CustomControl>
+</MapLibre>

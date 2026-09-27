@@ -236,7 +236,60 @@ button.primary:hover:not(:disabled) {
 }
 
 .flow-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
   pointer-events: none;
+}
+
+/* MapLibre popups are white with their own font; follow the app's theme (and dark mode). */
+.maplibregl-popup-content {
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  font-family: inherit;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+.maplibregl-popup-anchor-top .maplibregl-popup-tip,
+.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
+.maplibregl-popup-anchor-top-right .maplibregl-popup-tip {
+  border-bottom-color: var(--panel);
+}
+
+.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
+.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
+.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip {
+  border-top-color: var(--panel);
+}
+
+.maplibregl-popup-anchor-left .maplibregl-popup-tip {
+  border-right-color: var(--panel);
+}
+
+.maplibregl-popup-anchor-right .maplibregl-popup-tip {
+  border-left-color: var(--panel);
+}
+
+.maplibregl-popup-close-button {
+  color: var(--muted);
+  font-size: 18px;
+}
+
+.map-tooltip {
+  pointer-events: none;
+}
+
+.map-tooltip .maplibregl-popup-content {
+  padding: 6px 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.map-tooltip__title {
+  font-weight: 600;
 }
 
 .probes {
@@ -337,11 +390,14 @@ button.primary:hover:not(:disabled) {
   color: var(--muted);
 }
 
-/* No `position` here: Leaflet places markers with position: absolute plus a transform, and
+/* No `position` here: MapLibre places markers with position: absolute plus a transform, and
    overriding it lays the markers out in flow, each pushed down by the ones before it. */
 .boat-icon {
-  background: none;
-  border: 0;
+  z-index: 1;
+}
+
+.boat-icon__box {
+  position: relative;
 }
 
 /* Beside the hull, unrotated, so it stays readable whatever the course. */
