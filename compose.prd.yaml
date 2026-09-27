@@ -1,0 +1,30 @@
+# Production. Lives in the deploy folder as compose.yaml (copied from the repo's compose.prd.yaml).
+# Deploy with `docker compose up -d` there (or "deploy" in the UGREEN Docker UI).
+#
+# pull_policy: build makes every `up` build the image first. The build takes one COMMIT
+# (default: branch main) from the repo's .git with `git archive`, so uncommitted changes and
+# the checked-out branch never reach production. Another branch, tag or sha (also a rollback):
+#   REF=<ref> docker compose up -d
+# Only the Dockerfile itself is read from the working tree.
+services:
+  app:
+    build:
+      context: /home/harmen/workspaces/dannegracht-waterstroom
+      additional_contexts:
+        repo-git: /home/harmen/workspaces/dannegracht-waterstroom/.git
+      args:
+        SOURCE: commit
+        REF: ${REF:-main}
+    image: dannegracht-waterstroom:prod
+    pull_policy: build
+    container_name: dannegracht-waterstroom
+    restart: unless-stopped
+    ports:
+      - '8533:8080'
+    environment:
+      # From .env next to this file (chmod 600, never in git). Secrets never get a default.
+      AISSTREAM_API_KEY: ${AISSTREAM_API_KEY:?set AISSTREAM_API_KEY in .env}
+      # Empty: the default gauges (maarssen.kanaal, Vecht bij Daalseweg).
+      RWS_ARK_LOCATION_CODE: ${RWS_ARK_LOCATION_CODE:-}
+      HDSR_VECHT_TIMESERIES_UUID: ${HDSR_VECHT_TIMESERIES_UUID:-}
+      TZ: Europe/Amsterdam

@@ -1,10 +1,12 @@
 # Dev/test: builds the working tree and runs next to production without touching it.
-# Variables come from .env (see the README); production has its own compose file and .env.
-name: dannegracht-dev
+# Run it in the ops container: `docker compose up --build`, then http://192.168.1.10:9133.
+# Production has its own compose file (compose.prd.yaml, copied to the deploy folder).
+name: dannegracht-waterstroom-dev
 services:
-  web:
+  app:
     build: .
     image: dannegracht-waterstroom:dev
+    restart: 'no'
     ports:
       # 91xx is the test range on the NAS; production has 8533.
       - '9133:8080'

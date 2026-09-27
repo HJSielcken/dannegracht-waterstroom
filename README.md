@@ -106,7 +106,7 @@ Het image bevat één Node-proces (`server/`) dat de gebouwde site serveert en d
 en `/ais` levert op hetzelfde adres.
 
 Lokaal testen met Docker Compose: zet de variabelen hieronder in `.env` en bouw het image uit de
-werkmap. `compose.yaml` is een aparte dev-omgeving (project `dannegracht-dev`, image
+werkmap. `compose.yaml` is een aparte dev-omgeving (project `dannegracht-waterstroom-dev`, image
 `dannegracht-waterstroom:dev`, poort 9133) en kan naast een productiecontainer draaien:
 
 ```bash
@@ -119,8 +119,11 @@ docker compose up --build   # http://localhost:9133
 | `RWS_ARK_LOCATION_CODE`      | ARK-meetpunt (waterinfo.rws.nl), standaard `maarssen.kanaal`         |
 | `HDSR_VECHT_TIMESERIES_UUID` | Lizard-tijdreeks van de Vecht (hdsr.lizard.net), standaard Daalseweg |
 
-Productie draait niet vanuit deze map: de server bouwt het image uit een commit
-(`git archive main | docker build -`) met een eigen compose-bestand en `.env`.
+Productie draait niet vanuit deze map maar vanuit een deploymap op de NAS, met een kopie van
+`compose.prd.yaml` als `compose.yaml` en een eigen `.env`. Die bouwt het image uit een commit
+(standaard `main`) uit de `.git` van deze repo, niet uit de werkmap: `docker compose up -d`, of
+`REF=<branch|tag|sha> docker compose up -d` voor een andere commit. De Docker-opzet volgt de
+scaffold in `~/workspaces/scaffold`.
 
 Zonder Docker: `pnpm run build && pnpm start` (poort 8080, zelfde variabelen), met
 `VITE_AIS_PROXY_URL=/ais` tijdens de build.
