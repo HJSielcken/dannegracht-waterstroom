@@ -25,7 +25,7 @@ function perp(v: Vec2Local): Vec2Local {
 
 /**
  * Buffers a centerline into a closed polygon ring of the given total width
- * (`halfWidthM` on each side). At each interior vertex the offset direction is the
+ * (`halfWidthM` on each side; one number, or one per centerline point). At each interior vertex the offset direction is the
  * (normalized) average of the two adjacent segment normals, which gives a reasonable
  * miter join for the gentle bends used in this schematic geometry. Not intended for
  * sharp corners or self-intersecting input.
@@ -34,12 +34,16 @@ function perp(v: Vec2Local): Vec2Local {
  */
 export function bufferCenterline(
   centerline: LatLon[],
-  halfWidthM: number,
+  halfWidthM: number | readonly number[],
   origin: LatLon,
 ): LatLon[] {
   if (centerline.length < 2) {
     throw new Error('bufferCenterline needs at least 2 points');
   }
+  if (typeof halfWidthM !== 'number' && halfWidthM.length !== centerline.length) {
+    throw new Error('bufferCenterline needs one half-width per centerline point');
+  }
+  const half = (i: number) => (typeof halfWidthM === 'number' ? halfWidthM : halfWidthM[i]!);
   const pts = centerline.map((p) => toMetric(p, origin));
 
   const segDirs: Vec2Local[] = [];
@@ -59,11 +63,11 @@ export function bufferCenterline(
 
   const left: Vec2Local[] = pts.map((p, i) => {
     const o = offsets[i]!;
-    return { x: p.x + o.x * halfWidthM, y: p.y + o.y * halfWidthM };
+    return { x: p.x + o.x * half(i), y: p.y + o.y * half(i) };
   });
   const right: Vec2Local[] = pts.map((p, i) => {
     const o = offsets[i]!;
-    return { x: p.x - o.x * halfWidthM, y: p.y - o.y * halfWidthM };
+    return { x: p.x - o.x * half(i), y: p.y - o.y * half(i) };
   });
 
   const ringMetric = [...left, ...right.reverse()];

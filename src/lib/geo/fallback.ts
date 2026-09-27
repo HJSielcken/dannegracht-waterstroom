@@ -1,7 +1,7 @@
 // Bundled schematic scene used when the live Overpass query (src/geo/overpass.ts) is
-// unavailable (offline, blocked, or erroring). Coordinates are approximate — see
-// src/geo/RESEARCH.md for sources and confidence levels. Geometry is schematic
-// (buffered from hand-estimated centerlines), not survey-accurate.
+// unavailable (offline, blocked, or erroring). See src/geo/RESEARCH.md for sources and
+// confidence levels. Geometry is schematic (centerlines buffered to a width), not
+// survey-accurate: the Vecht and the Danne follow OpenStreetMap, the ARK a hand trace.
 
 import type { LatLon, Probe, Scene, Structure, WaterBody } from '../types';
 import { bufferCenterline } from './buffer';
@@ -14,35 +14,75 @@ export const FALLBACK_ORIGIN: LatLon = { lat: 52.1732, lon: 4.9985 };
 // Centerlines (see RESEARCH.md — ESTIMATED / schematic, not survey data)
 // ---------------------------------------------------------------------------
 
-// Traced from a screenshot of the app over the OpenStreetMap basemap (2026-09-25), georeferenced
-// with the app's own markers: 1 px = 1/41200 deg lon = 1/66750 deg lat. Station Breukelen
-// (4.9906 E) lands on its map label, which confirms the fit. Accuracy is roughly 10-20 m.
+// The Vecht and the Danne follow the OpenStreetMap waterways (Vecht: way 194814569; Danne,
+// tagged Kerkvaart: relation 2688173), fetched from the OSM API on 2026-09-27. Each point is
+// moved to the middle between the banks of the OSM water areas along the way, and the Vecht's
+// half-width is measured there too. The ARK was traced from a screenshot of the app over the
+// OSM basemap (2026-09-25); accuracy roughly 10-20 m.
 
-/** River Vecht through Breukelen, north to south: along the Straatweg, bending south-east at the centre. */
-const VECHT_CENTERLINE: LatLon[] = [
-  { lat: 52.179, lon: 5.00469 }, // cut off at JUNCTION_BBOX.north (src/geo/overpass.ts)
-  { lat: 52.17807, lon: 5.00411 },
-  { lat: 52.17627, lon: 5.00374 },
-  { lat: 52.17462, lon: 5.00382 },
-  { lat: 52.17313, lon: 5.00423 },
-  { lat: 52.17208, lon: 5.00556 }, // near the Danne mouth
-  { lat: 52.17088, lon: 5.0075 },
-  { lat: 52.16923, lon: 5.0092 },
-  { lat: 52.16713, lon: 5.0103 },
+/**
+ * River Vecht through Breukelen, north to south, with its half-width (m) at each point: 7-12 m
+ * through the village, wider north and south of it. Half-widths are at least 7 m, so the river
+ * stays a few 3 m grid cells wide where the OSM water area narrows under the bridges.
+ */
+const VECHT: [LatLon, number][] = [
+  [{ lat: 52.179, lon: 5.00417 }, 17.5], // cut off at JUNCTION_BBOX.north (src/geo/overpass.ts)
+  [{ lat: 52.17855, lon: 5.0039 }, 20.5],
+  [{ lat: 52.17773, lon: 5.0036 }, 18],
+  [{ lat: 52.17708, lon: 5.00341 }, 14],
+  [{ lat: 52.17625, lon: 5.00322 }, 11],
+  [{ lat: 52.17544, lon: 5.00318 }, 10],
+  [{ lat: 52.17464, lon: 5.00316 }, 11],
+  [{ lat: 52.1743, lon: 5.00322 }, 9.5],
+  [{ lat: 52.17374, lon: 5.00351 }, 12],
+  [{ lat: 52.17315, lon: 5.0039 }, 11],
+  [{ lat: 52.17274, lon: 5.00434 }, 8],
+  [{ lat: 52.17249, lon: 5.00464 }, 7.5],
+  [{ lat: 52.1723, lon: 5.00488 }, 7],
+  [{ lat: 52.17212, lon: 5.00512 }, 9],
+  [{ lat: 52.17202, lon: 5.00522 }, 11], // Danne mouth
+  [{ lat: 52.17179, lon: 5.0056 }, 9],
+  [{ lat: 52.17152, lon: 5.00604 }, 8.5],
+  [{ lat: 52.1714, lon: 5.00621 }, 10],
+  [{ lat: 52.17123, lon: 5.00644 }, 11],
+  [{ lat: 52.17087, lon: 5.00692 }, 13],
+  [{ lat: 52.17033, lon: 5.00768 }, 13],
+  [{ lat: 52.17, lon: 5.0081 }, 13],
+  [{ lat: 52.1697, lon: 5.00843 }, 15],
+  [{ lat: 52.16938, lon: 5.00868 }, 17.5],
+  [{ lat: 52.16902, lon: 5.00897 }, 18],
+  [{ lat: 52.16875, lon: 5.00918 }, 18.5],
+  [{ lat: 52.16845, lon: 5.00933 }, 18],
+  [{ lat: 52.16816, lon: 5.0094 }, 18],
+  [{ lat: 52.16778, lon: 5.00948 }, 19],
+  [{ lat: 52.16715, lon: 5.00962 }, 18.5],
+  [{ lat: 52.1667, lon: 5.00972 }, 19],
 ];
 
 /**
- * The Danne / Dannegracht, from the Vecht (east, near Markt/Kerkvaart) along the Stationsweg to
- * the Amsterdam-Rijnkanaal (west). The route along the Stationsweg is inferred from the bridges
- * over the Danne there (RESEARCH.md); the gracht itself is too narrow to show at the traced zoom.
+ * The Danne / Dannegracht (Kerkvaart in OSM), from the Vecht (east, at the Kerkbrink) along the
+ * Stationsweg to the Amsterdam-Rijnkanaal (west). It starts on the Vecht centerline and ends on
+ * the ARK centerline.
  */
 const DANNE_CENTERLINE: LatLon[] = [
-  { lat: 52.17185, lon: 5.00593 }, // Vecht
-  { lat: 52.17155, lon: 5.00411 },
-  { lat: 52.17136, lon: 5.00217 },
-  { lat: 52.17118, lon: 4.99962 },
-  { lat: 52.17107, lon: 4.99731 },
-  { lat: 52.17098, lon: 4.99513 }, // ~30 m into the ARK, past its east bank
+  { lat: 52.172029, lon: 5.005244 }, // Vecht
+  { lat: 52.171917, lon: 5.004887 },
+  { lat: 52.171812, lon: 5.004401 },
+  { lat: 52.171735, lon: 5.003836 },
+  { lat: 52.171705, lon: 5.003621 },
+  { lat: 52.171642, lon: 5.003213 },
+  { lat: 52.171608, lon: 5.002912 },
+  { lat: 52.171597, lon: 5.002783 },
+  { lat: 52.171542, lon: 5.002172 },
+  { lat: 52.171534, lon: 5.001952 },
+  { lat: 52.171517, lon: 5.001537 },
+  { lat: 52.171406, lon: 5.000085 },
+  { lat: 52.171314, lon: 4.99906 },
+  { lat: 52.171231, lon: 4.998163 },
+  { lat: 52.171167, lon: 4.997458 },
+  { lat: 52.171051, lon: 4.996058 },
+  { lat: 52.171012, lon: 4.995629 },
+  { lat: 52.17096, lon: 4.994735 }, // ARK
 ];
 
 /** Amsterdam-Rijnkanaal west of Breukelen centre, north to south, running slightly NNW-SSE. */
@@ -71,10 +111,10 @@ export const ARK_ROUTE: readonly LatLon[] = [
 /**
  * How far the Danne polygon runs on past each river's centerline, so the schematic
  * water bodies clearly overlap instead of only touching at the junction. Both stay
- * inside the far bank (Vecht half-width 15 m, ARK half-width 57 m).
+ * inside the far bank (Vecht half-width 11 m at the mouth, ARK half-width 57 m).
  */
-const DANNE_OVERLAP_VECHT_M = 10;
-const DANNE_OVERLAP_ARK_M = 45;
+const DANNE_OVERLAP_VECHT_M = 5;
+const DANNE_OVERLAP_ARK_M = 20;
 
 /** Prolongs a polyline straight on at both ends by the given distances (metres). */
 function extendPolyline(line: LatLon[], startM: number, endM: number): LatLon[] {
@@ -94,8 +134,9 @@ function extendPolyline(line: LatLon[], startM: number, endM: number): LatLon[] 
 // Widths / depths (see RESEARCH.md)
 // ---------------------------------------------------------------------------
 
-const VECHT_HALF_WIDTH_M = 15; // ~30 m wide (screenshot)
-const DANNE_HALF_WIDTH_M = 5; // ~10 m wide
+// The Vecht's half-width varies along its course, see VECHT.
+/** OSM: 3-7.5 m wide. 6 m keeps it two 3 m grid cells wide along its whole length. */
+const DANNE_HALF_WIDTH_M = 3;
 const ARK_HALF_WIDTH_M = 57; // ~115 m wide (screenshot)
 
 const VECHT_DEPTH_M = 2.5;
@@ -107,7 +148,7 @@ function waterBody(
   kind: WaterBody['kind'],
   name: string,
   centerline: LatLon[],
-  halfWidthM: number,
+  halfWidthM: number | number[],
   depthM: number,
 ): WaterBody {
   return {
@@ -205,18 +246,18 @@ const structures: Structure[] = [
  *  keeps the same probes. */
 export const FALLBACK_PROBES: Probe[] = [
   {
-    // The centerline starts on the Vecht centerline; its bank is ~15 m further, so this
-    // sits ~15 m inside the gracht.
+    // The centerline starts on the Vecht centerline; its bank is ~11 m further, so this
+    // sits ~20 m inside the gracht.
     id: 'dannegracht-vecht-mouth',
     name: 'Dannegracht bij de Vecht',
     position: alongDanne(30 / DANNE_LENGTH_M),
   },
   {
-    // The centerline ends ~30 m inside the ARK, so this sits ~20 m inside the gracht.
-    // (At 97 % of the length the probe used to measure the ARK itself.)
+    // The centerline ends on the ARK centerline, 57 m from its bank, so this sits ~20 m
+    // inside the gracht.
     id: 'dannegracht-ark-mouth',
     name: 'Dannegracht bij het Amsterdam-Rijnkanaal',
-    position: alongDanne(1 - 50 / DANNE_LENGTH_M),
+    position: alongDanne(1 - (ARK_HALF_WIDTH_M + 20) / DANNE_LENGTH_M),
   },
   {
     id: 'dannegracht-midway',
@@ -232,7 +273,14 @@ export function fallbackScene(): Scene {
   return {
     origin: FALLBACK_ORIGIN,
     waterBodies: [
-      waterBody('vecht', 'vecht', 'Vecht', VECHT_CENTERLINE, VECHT_HALF_WIDTH_M, VECHT_DEPTH_M),
+      waterBody(
+        'vecht',
+        'vecht',
+        'Vecht',
+        VECHT.map(([p]) => p),
+        VECHT.map(([, w]) => w),
+        VECHT_DEPTH_M,
+      ),
       waterBody(
         'dannegracht',
         'dannegracht',

@@ -57,6 +57,17 @@ page myself to double check wording/context.
   further west at approx. 4.993°E–4.994°E; the Danne connecting the two roughly east–west).
   They are schematic, not survey-accurate, and are clearly marked `source: 'fallback'` in the
   `Scene` they produce so the UI/sim can show a "using approximate geometry" notice.
+- **Update 2026-09-27:** the OSM API (`api.openstreetmap.org/api/0.6/map`) is reachable from
+  the development sandbox (Overpass still is not). The Vecht (way 194814569) and the Danne
+  (relation 2688173, tagged `name=Kerkvaart`, `alt_name=Danne`) centerlines in `fallback.ts`
+  now come from there, centred between the banks of the OSM water areas; the Vecht's
+  half-width per point is measured from those areas too (7-12 m through the village, up to
+  ~20 m north and south of it). The Danne is 3-7.5 m wide in OSM. The ARK is unchanged.
+  OSM also shows that the only lock on the Danne, **Sluis Breukelen** (tagged `lock=yes`,
+  "normally open"), lies at the ARK end, about 70 m from the canal, not near the
+  Straatweg; and the bridges it maps over the Danne are Kanaaldijk Oost, Marijkestraat
+  (bascule), Straatweg, an unnamed service bridge and Dannestraat. The structures in
+  `fallback.ts` have not been changed to match yet.
 
 ## Widths / depths
 
