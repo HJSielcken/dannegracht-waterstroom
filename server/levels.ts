@@ -18,7 +18,7 @@
 //   Docs: "Handleiding Open Water Data API van HDSR",
 //   https://hdsr.lizard.net.
 //
-// When either upstream call fails, returns no plausible level (outside
+// When either upstream call fails or takes over UPSTREAM_TIMEOUT_MS, returns no plausible level (outside
 // NAP -3..+3 m) or the identifier is unset, that boundary
 // falls back to FALLBACK_LEVELS below (kept in sync by hand with
 // src/levels/levels.ts's DEFAULT_LEVELS).
@@ -26,6 +26,12 @@ import type { Env } from './env.ts';
 
 /** Keep numerically in sync with src/levels/levels.ts DEFAULT_LEVELS. */
 export const FALLBACK_LEVELS = { vechtNapM: -0.4, arkNapM: -0.4 };
+
+/**
+ * Per upstream call. The browser gives up on /levels after 8 s
+ * (src/levels/levels.ts), so a hanging gauge API must fall back well before that.
+ */
+const UPSTREAM_TIMEOUT_MS = 5000;
 
 const RWS_BASE_URL =
   'https://ddapi20-waterwebservices.rijkswaterstaat.nl/ONLINEWAARNEMINGENSERVICES/OphalenLaatsteWaarnemingen';
@@ -83,6 +89,7 @@ async function fetchArkLevelNapM(env: Env): Promise<{ value: number; measuredAt:
     const res = await fetch(RWS_BASE_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
       body: JSON.stringify({
         AquoPlusWaarnemingMetadataLijst: [
           {
@@ -142,7 +149,10 @@ async function fetchVechtLevelNapM(
     const start = new Date(Date.now() - LIZARD_LOOKBACK_MS).toISOString();
     const params = new URLSearchParams({ start, page_size: '1000' });
     const url = `https://hdsr.lizard.net/api/v4/timeseries/${env.HDSR_VECHT_TIMESERIES_UUID}/events/?${params}`;
-    const res = await fetch(url, { headers: { Accept: 'application/json' } });
+    const res = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    });
     if (!res.ok) return null;
     return pickLizardLevel((await res.json()) as LizardEventsResponse);
   } catch {
