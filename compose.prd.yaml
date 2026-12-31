@@ -16,6 +16,8 @@ services:
         SOURCE: commit
         REF: ${REF:-main}
     image: dannegracht-waterstroom:prod
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     pull_policy: build
     container_name: dannegracht-waterstroom
     restart: unless-stopped
